@@ -1,4 +1,6 @@
-FROM node:20-alpine
+# syntax=docker/dockerfile:1.7
+
+FROM node:26-alpine
 
 LABEL org.opencontainers.image.authors="Jakub Małek" \
       org.opencontainers.image.title="WeatherApp" \
