@@ -1,0 +1,44 @@
+FROM alpine:3.20 AS fetch
+
+RUN apk add --no-cache git openssh-client
+
+WORKDIR /src
+
+RUN --mount=type=ssh \
+    git clone --depth 1 git@github.com:jmalek623/weather-app.git /src/app
+
+FROM node:20-alpine AS deps
+
+WORKDIR /app
+
+COPY --from=fetch /src/app/package*.json ./
+
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --omit=dev
+
+FROM node:20-alpine AS runtime
+
+LABEL org.opencontainers.image.authors="Jakub Małek" \
+      org.opencontainers.image.title="WeatherApp" \
+      org.opencontainers.image.description="Prosta aplikacja pogodowa – część nieobowiązkowa" \
+      org.opencontainers.image.version="1.0.0" \
+      org.opencontainers.image.source="https://github.com/jmalek623/weather-app"
+
+ENV PORT=8080 \
+    NODE_ENV=production \
+    AUTHOR="Jakub Małek"
+
+WORKDIR /app
+
+COPY --from=deps  /app/node_modules     ./node_modules
+COPY --from=fetch /src/app/server.js    ./
+COPY --from=fetch /src/app/package.json ./
+
+USER node
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "require('http').get('http://localhost:8080/healthz', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
+
+CMD ["node", "server.js"]
